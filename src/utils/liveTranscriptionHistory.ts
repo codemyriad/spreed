@@ -6,6 +6,7 @@
 import type {
 	LiveTranscriptionHistory,
 	LiveTranscriptionHistoryEntry,
+	LiveTranscriptionLanguage,
 	LiveTranscriptionPartial,
 	Participant,
 	SignalingMessage,
@@ -21,7 +22,7 @@ export type LiveTranscriptionHistoryState = {
 	partials: Record<string, LiveTranscriptionPartial>
 }
 
-type LiveTranscriptionSpeakerSource = Pick<LiveTranscriptionHistoryEntry, 'speakerSessionId' | 'actorType' | 'actorId' | 'actorDisplayName'>
+export type LiveTranscriptionSpeakerSource = Pick<LiveTranscriptionHistoryEntry, 'speakerSessionId' | 'actorType' | 'actorId' | 'actorDisplayName'>
 
 type KnownSpeaker = Pick<Participant, 'actorType' | 'actorId' | 'displayName'>
 
@@ -41,6 +42,38 @@ export type LiveTranscriptionSpeaker = {
 	/** Empty if no name is known, the view applies the fallback for the actor type */
 	displayName: string
 	isOwn: boolean
+}
+
+export type LiveTranscriptionHistoryChunk = {
+	/** Text of the chunk, with the separator to the previous chunk in front */
+	text: string
+	/** BCP 47 language tag of the text */
+	lang: string
+	/** False for a text that may still change */
+	isFinal: boolean
+}
+
+export type LiveTranscriptionHistoryRow = {
+	type: 'join'
+	id: string
+	/** Time the participant joined, in milliseconds */
+	t: number
+	speaker: LiveTranscriptionSpeakerSource
+} | {
+	type: 'block'
+	id: string
+	/** Time of the first final text in milliseconds, null if there is none yet */
+	t: number | null
+	speaker: LiveTranscriptionSpeakerSource
+	isRightToLeft: boolean
+	chunks: LiveTranscriptionHistoryChunk[]
+}
+
+export type LiveTranscriptionHistoryGrouping = {
+	/** Identifies a speaker across sessions */
+	getSpeakerKey: (source: LiveTranscriptionSpeakerSource) => string
+	/** Languages of the live transcription by their id, as far as known */
+	languages: Record<string, LiveTranscriptionLanguage>
 }
 
 /**
@@ -162,4 +195,69 @@ export function resolveSpeaker(source: LiveTranscriptionSpeakerSource, lookups: 
 		displayName: actorDisplayName ?? '',
 		isOwn: speakerSessionId === lookups.ownSignalingSessionId,
 	}
+}
+
+/**
+ * Group the history into the rows to show, the way the live transcription
+ * itself is shown: consecutive texts of a speaker form one block.
+ *
+ * Time is deliberately not taken into account. A text received through
+ * signaling has the time of its arrival and the same text read from the
+ * server the time of the service, so the same texts would be grouped
+ * differently depending on how they reached the client.
+ *
+ * @param entries final texts and joins, ascending by "seq"
+ * @param partials texts that may still change, by session id of the speaker
+ * @param grouping how to recognize a speaker and the known languages
+ */
+export function groupLiveTranscriptionHistory(
+	entries: LiveTranscriptionHistoryEntry[],
+	partials: Record<string, LiveTranscriptionPartial>,
+	grouping: LiveTranscriptionHistoryGrouping,
+): LiveTranscriptionHistoryRow[] {
+	const rows: LiveTranscriptionHistoryRow[] = []
+	// Language of the last chunk of the last row, if that row is a block
+	let lastLangId = ''
+
+	/**
+	 * Add a text to the last block if it continues it, or to a new block
+	 *
+	 * @param speaker who said the text
+	 * @param message the text
+	 * @param langId language of the text
+	 * @param t time of a final text, null for a text that may still change
+	 * @param id id of the block if a new one has to be started
+	 */
+	function addText(speaker: LiveTranscriptionSpeakerSource, message: string, langId: string, t: number | null, id: string) {
+		const isRightToLeft = grouping.languages[langId]?.metadata.rtl ?? false
+		const lang = langId.replace('_', '-')
+		const isFinal = t !== null
+
+		const lastRow = rows.at(-1)
+		if (lastRow?.type === 'block'
+			&& lastRow.isRightToLeft === isRightToLeft
+			&& grouping.getSpeakerKey(lastRow.speaker) === grouping.getSpeakerKey(speaker)) {
+			const separator = lastLangId === langId
+				? grouping.languages[langId]?.metadata.separator ?? ' '
+				: ' '
+			lastRow.chunks.push({ text: separator + message, lang, isFinal })
+		} else {
+			rows.push({ type: 'block', id, t, speaker, isRightToLeft, chunks: [{ text: message, lang, isFinal }] })
+		}
+		lastLangId = langId
+	}
+
+	for (const entry of entries) {
+		if (entry.type === 'join') {
+			rows.push({ type: 'join', id: 'join-' + entry.seq, t: entry.t, speaker: entry })
+		} else {
+			addText(entry, entry.message ?? '', entry.langId ?? '', entry.t, 'final-' + entry.seq)
+		}
+	}
+
+	for (const partial of Object.values(partials)) {
+		addText(partial, partial.message, partial.langId, null, 'partial-' + partial.speakerSessionId)
+	}
+
+	return rows
 }
