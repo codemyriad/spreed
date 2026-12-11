@@ -4,10 +4,11 @@
 -->
 
 <script setup lang="ts">
-import { t } from '@nextcloud/l10n'
-import { computed } from 'vue'
+import { n, t } from '@nextcloud/l10n'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useStore } from 'vuex'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import IconArrowDown from 'vue-material-design-icons/ArrowDown.vue'
 import IconChevronDown from 'vue-material-design-icons/ChevronDown.vue'
 import IconChevronUp from 'vue-material-design-icons/ChevronUp.vue'
 import AvatarWrapper from '../../AvatarWrapper/AvatarWrapper.vue'
@@ -86,6 +87,64 @@ const emptyText = computed(() => liveTranscriptionHistoryStore.isReading
 	? t('spreed', 'Loading captions …')
 	: t('spreed', 'No captions yet'))
 
+/** Distance to the end of the list in pixels up to which it counts as scrolled to the end */
+const SCROLL_TOLERANCE = 8
+
+const list = useTemplateRef<HTMLElement>('list')
+/** Whether the list stays at its end when texts are added */
+const isFollowing = ref(true)
+/** Number of entries added since the list stopped following */
+const newEntriesCount = ref(0)
+
+const jumpLabel = computed(() => newEntriesCount.value
+	? n('spreed', 'Jump to live · %n new', 'Jump to live · %n new', newEntriesCount.value)
+	: t('spreed', 'Jump to live'))
+
+watch(list, () => {
+	// The history is always opened at its end
+	scrollToEnd()
+})
+
+watch(rows, async () => {
+	if (!isFollowing.value) {
+		return
+	}
+
+	await nextTick()
+	scrollToEnd()
+})
+
+watch(() => liveTranscriptionHistoryStore.entries.length, (count, previousCount) => {
+	if (!isFollowing.value && count > previousCount) {
+		newEntriesCount.value += count - previousCount
+	}
+})
+
+/**
+ * Show the end of the list and keep it there
+ */
+function scrollToEnd() {
+	isFollowing.value = true
+	newEntriesCount.value = 0
+
+	if (list.value) {
+		list.value.scrollTop = list.value.scrollHeight
+	}
+}
+
+/**
+ * Stop following when the list was scrolled away from its end, and follow
+ * again when it was scrolled back
+ */
+function handleScroll() {
+	const { scrollHeight, scrollTop, clientHeight } = list.value!
+	isFollowing.value = scrollHeight - scrollTop - clientHeight <= SCROLL_TOLERANCE
+
+	if (isFollowing.value) {
+		newEntriesCount.value = 0
+	}
+}
+
 /**
  * Switch between the history and the live transcription
  */
@@ -123,8 +182,10 @@ function toggle() {
 			</header>
 
 			<div
+				ref="list"
 				class="live-transcription-history__list"
-				tabindex="0">
+				tabindex="0"
+				@scroll.passive="handleScroll">
 				<p v-if="!rows.length" class="live-transcription-history__empty">
 					{{ emptyText }}
 				</p>
@@ -166,6 +227,18 @@ function toggle() {
 					</div>
 				</template>
 			</div>
+
+			<NcButton
+				v-if="!isFollowing"
+				class="live-transcription-history__jump"
+				variant="primary"
+				size="small"
+				@click="scrollToEnd">
+				<template #icon>
+					<IconArrowDown :size="16" />
+				</template>
+				{{ jumpLabel }}
+			</NcButton>
 		</section>
 	</div>
 </template>
@@ -190,6 +263,7 @@ function toggle() {
 	}
 
 	&__panel {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		height: min(500px, 70vh);
@@ -280,6 +354,17 @@ function toggle() {
 		border: 1px solid currentColor;
 		border-radius: var(--border-radius-pill);
 		font-size: var(--font-size-small);
+	}
+
+	&__jump {
+		position: absolute !important;
+		bottom: calc(2 * var(--default-grid-baseline));
+		inset-inline-start: 50%;
+		translate: -50%;
+
+		&:dir(rtl) {
+			translate: 50%;
+		}
 	}
 
 	&__chunk--pending {

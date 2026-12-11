@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useStore } from 'vuex'
 import LiveTranscriptionHistory from './LiveTranscriptionHistory.vue'
 import { useActorStore } from '../../../stores/actor.ts'
@@ -180,6 +180,108 @@ describe('LiveTranscriptionHistory.vue', () => {
 			const wrapper = mountHistory(true)
 
 			expect(shownRows(wrapper)).toEqual(['Deleted user joined', 'Deleted user And'])
+		})
+
+		describe('scrolling', () => {
+			/**
+			 * Mount the history with a list that is higher than what is
+			 * visible of it, as the test environment has no layout
+			 */
+			async function mountScrollableHistory() {
+				const wrapper = mountHistory(false)
+				Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => 1000 })
+				Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 400 })
+				await wrapper.setProps({ expanded: true })
+
+				return { wrapper, list: wrapper.get('.live-transcription-history__list') }
+			}
+
+			/**
+			 * @param seq position of the text to add
+			 */
+			async function addText(seq: number) {
+				liveTranscriptionHistoryStore.entries.push({ seq, type: 'final', speakerSessionId: 'alice-session', t: (CALL_START + 4000) * 1000, message: 'More', langId: 'en', actorType: 'users', actorId: 'alice' })
+				await flushPromises()
+			}
+
+			afterEach(() => {
+				// @ts-expect-error the properties were only added for the test
+				delete HTMLElement.prototype.scrollHeight
+				// @ts-expect-error the properties were only added for the test
+				delete HTMLElement.prototype.clientHeight
+			})
+
+			it('opens at the end', async () => {
+				const { wrapper, list } = await mountScrollableHistory()
+
+				expect(list.element.scrollTop).toBe(1000)
+				expect(wrapper.find('.live-transcription-history__jump').exists()).toBe(false)
+			})
+
+			it('stays at the end when a text is added', async () => {
+				const { wrapper, list } = await mountScrollableHistory()
+				list.element.scrollTop = 600
+				await list.trigger('scroll')
+
+				await addText(7)
+
+				expect(list.element.scrollTop).toBe(1000)
+				expect(wrapper.find('.live-transcription-history__jump').exists()).toBe(false)
+			})
+
+			it('stays where it was scrolled to and counts the added texts', async () => {
+				const { wrapper, list } = await mountScrollableHistory()
+				list.element.scrollTop = 100
+				await list.trigger('scroll')
+
+				expect(wrapper.get('.live-transcription-history__jump').text()).toBe('Jump to live')
+
+				await addText(7)
+				await addText(8)
+
+				expect(list.element.scrollTop).toBe(100)
+				expect(wrapper.get('.live-transcription-history__jump').text()).toBe('Jump to live · 2 new')
+			})
+
+			it('goes back to the end when asked to', async () => {
+				const { wrapper, list } = await mountScrollableHistory()
+				list.element.scrollTop = 100
+				await list.trigger('scroll')
+				await addText(7)
+
+				await wrapper.get('.live-transcription-history__jump').trigger('click')
+
+				expect(list.element.scrollTop).toBe(1000)
+				expect(wrapper.find('.live-transcription-history__jump').exists()).toBe(false)
+
+				await addText(8)
+
+				expect(wrapper.find('.live-transcription-history__jump').exists()).toBe(false)
+			})
+
+			it('follows again after being scrolled back to the end', async () => {
+				const { wrapper, list } = await mountScrollableHistory()
+				list.element.scrollTop = 100
+				await list.trigger('scroll')
+				await addText(7)
+
+				list.element.scrollTop = 595
+				await list.trigger('scroll')
+
+				expect(wrapper.find('.live-transcription-history__jump').exists()).toBe(false)
+			})
+
+			it('opens at the end again after it was closed', async () => {
+				const { wrapper, list } = await mountScrollableHistory()
+				list.element.scrollTop = 100
+				await list.trigger('scroll')
+
+				await wrapper.setProps({ expanded: false })
+				await wrapper.setProps({ expanded: true })
+
+				expect(wrapper.get('.live-transcription-history__list').element.scrollTop).toBe(1000)
+				expect(wrapper.find('.live-transcription-history__jump').exists()).toBe(false)
+			})
 		})
 
 		it('tells that there are no captions yet', () => {
