@@ -143,8 +143,14 @@
 
 				<LiveTranscriptionRenderer
 					v-if="isLiveTranscriptionEnabled"
+					:class="{ 'call-view__live-transcription--replaced': isLiveTranscriptionHistoryExpanded }"
 					:token
 					:callParticipantModels />
+
+				<LiveTranscriptionHistory
+					v-if="isLiveTranscriptionEnabled && hasLiveTranscriptionHistory"
+					v-model:expanded="isLiveTranscriptionHistoryExpanded"
+					:token />
 
 				<!-- Local video if sidebar -->
 				<LocalVideo
@@ -177,6 +183,7 @@ import BottomBar from './BottomBar.vue'
 import SpeakersGrid from './Grid/SpeakersGrid.vue'
 import VideosGrid from './Grid/VideosGrid.vue'
 import EmptyCallView from './shared/EmptyCallView.vue'
+import LiveTranscriptionHistory from './shared/LiveTranscriptionHistory.vue'
 import LiveTranscriptionRenderer from './shared/LiveTranscriptionRenderer.vue'
 import LocalVideo from './shared/LocalVideo.vue'
 import PresenterOverlay from './shared/PresenterOverlay.vue'
@@ -210,6 +217,7 @@ export default {
 		BottomBar,
 		EmptyCallView,
 		VideosGrid,
+		LiveTranscriptionHistory,
 		LiveTranscriptionRenderer,
 		LocalVideo,
 		PresenterOverlay,
@@ -303,6 +311,7 @@ export default {
 			},
 
 			showPresenterOverlay: true,
+			isLiveTranscriptionHistoryExpanded: false,
 			debounceFetchPeers: () => {},
 			forcePromotedModel: null,
 			// Videos controls and name
@@ -561,9 +570,19 @@ export default {
 		isLiveTranscriptionEnabled() {
 			return this.callViewStore.isLiveTranscriptionEnabled
 		},
+
+		hasLiveTranscriptionHistory() {
+			return getTalkConfig(this.token, 'call', 'live-transcription-history')
+		},
 	},
 
 	watch: {
+		isLiveTranscriptionEnabled(isLiveTranscriptionEnabled) {
+			if (!isLiveTranscriptionEnabled) {
+				this.isLiveTranscriptionHistoryExpanded = false
+			}
+		},
+
 		'localCallParticipantModel.attributes.peerId': function(newValue, previousValue) {
 			const index = this.screens.indexOf(previousValue)
 			if (index !== -1) {
@@ -1041,6 +1060,12 @@ export default {
 
 <style lang="scss" scoped>
 @use '../../assets/variables.scss' as *;
+
+// The live transcription measures its lines, so it has to keep its layout
+// while the history is shown in its place
+.call-view__live-transcription--replaced {
+	visibility: hidden;
+}
 
 #call-container {
 	width: 100%;
