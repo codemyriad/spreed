@@ -26,12 +26,16 @@ const isExpanded = defineModel<boolean>('expanded', { default: false })
 const props = defineProps<{
 	/** The conversation token */
 	token: string
+	/** Current height of the live transcription in pixels */
+	liveTranscriptionHeight: number
 }>()
 
 const vuexStore = useStore()
 const liveTranscriptionStore = useLiveTranscriptionStore()
 const liveTranscriptionHistoryStore = useLiveTranscriptionHistoryStore()
 const { getSpeaker, getSpeakerKey } = useLiveTranscriptionSpeakers(() => props.token)
+
+const style = computed(() => ({ '--live-transcription-height': props.liveTranscriptionHeight + 'px' }))
 
 const toggleLabel = computed(() => isExpanded.value
 	? t('spreed', 'Back to the caption box')
@@ -154,7 +158,10 @@ function toggle() {
 </script>
 
 <template>
-	<div class="live-transcription-history" :class="{ 'live-transcription-history--expanded': isExpanded }">
+	<div
+		class="live-transcription-history"
+		:class="{ 'live-transcription-history--expanded': isExpanded }"
+		:style>
 		<NcButton
 			class="live-transcription-history__toggle"
 			variant="tertiary"
@@ -257,8 +264,8 @@ function toggle() {
 
 	&__toggle {
 		position: absolute !important;
-		// At the top of the live transcription, which is up to 4 lines high
-		bottom: calc(var(--default-font-size) * 8 - var(--default-clickable-area));
+		// At the top of the live transcription, as long as that is high enough
+		bottom: max(0px, var(--live-transcription-height) - var(--default-clickable-area));
 		inset-inline-start: calc(100% + 2 * var(--default-grid-baseline));
 		pointer-events: auto;
 
@@ -390,11 +397,10 @@ function toggle() {
 }
 
 // Next to the live transcription there is no room for the button anymore, so
-// it moves above the live transcription (which is up to 4 lines high) or above
-// the history
+// it moves above the live transcription or above the history
 @media (max-width: $breakpoint-mobile-small) {
 	.live-transcription-history__toggle {
-		bottom: calc(var(--default-font-size) * 8 + 2 * var(--default-grid-baseline));
+		bottom: calc(var(--live-transcription-height) + 2 * var(--default-grid-baseline));
 		inset-inline: auto 0;
 	}
 

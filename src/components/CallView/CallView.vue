@@ -143,6 +143,7 @@
 
 				<LiveTranscriptionRenderer
 					v-if="isLiveTranscriptionEnabled"
+					ref="liveTranscriptionRenderer"
 					:class="{ 'call-view__live-transcription--replaced': isLiveTranscriptionHistoryExpanded }"
 					:token
 					:callParticipantModels />
@@ -150,7 +151,8 @@
 				<LiveTranscriptionHistory
 					v-if="isLiveTranscriptionEnabled && hasLiveTranscriptionHistory"
 					v-model:expanded="isLiveTranscriptionHistoryExpanded"
-					:token />
+					:token
+					:liveTranscriptionHeight />
 
 				<!-- Local video if sidebar -->
 				<LocalVideo
@@ -177,8 +179,9 @@ import { showMessage } from '@nextcloud/dialogs'
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
+import { useElementSize } from '@vueuse/core'
 import debounce from 'debounce'
-import { computed, provide, ref } from 'vue'
+import { computed, provide, ref, useTemplateRef } from 'vue'
 import BottomBar from './BottomBar.vue'
 import SpeakersGrid from './Grid/SpeakersGrid.vue'
 import VideosGrid from './Grid/VideosGrid.vue'
@@ -285,7 +288,12 @@ export default {
 			enabled: isMultiSpeaker,
 		})
 
+		// The live transcription grows with its texts, and what is shown next
+		// to it has to follow
+		const { height: liveTranscriptionHeight } = useElementSize(useTemplateRef('liveTranscriptionRenderer'), undefined, { box: 'border-box' })
+
 		return {
+			liveTranscriptionHeight,
 			localMediaModel,
 			localCallParticipantModel,
 			callParticipantCollection,
