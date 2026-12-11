@@ -77,6 +77,7 @@ const rows = computed(() => {
 			actorId,
 			displayName: speaker.displayName,
 			isOwn: speaker.isOwn,
+			isFinal: row.isFinal,
 			direction: row.isRightToLeft ? 'rtl' : 'ltr',
 			chunks: row.chunks,
 		}
@@ -199,6 +200,7 @@ function toggle() {
 					<div
 						v-else
 						class="live-transcription-history__block"
+						:class="{ 'live-transcription-history__block--pending': !row.isFinal }"
 						:dir="row.direction">
 						<AvatarWrapper
 							:id="row.actorId"
@@ -214,12 +216,11 @@ function toggle() {
 								<span v-if="row.isOwn" class="live-transcription-history__own">{{ t('spreed', 'you') }}</span>
 								<span v-if="row.time" class="live-transcription-history__time">{{ row.time }}</span>
 							</p>
-							<p>
+							<p class="live-transcription-history__chunks">
 								<span
 									v-for="(chunk, index) in row.chunks"
 									:key="index"
-									:lang="chunk.lang"
-									:class="{ 'live-transcription-history__chunk--pending': !chunk.isFinal }">
+									:lang="chunk.lang">
 									{{ chunk.text }}
 								</span>
 							</p>
@@ -377,7 +378,7 @@ function toggle() {
 		}
 	}
 
-	&__chunk--pending {
+	&__block--pending &__chunks {
 		font-style: italic;
 		opacity: 0.7;
 	}

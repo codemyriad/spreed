@@ -49,8 +49,6 @@ export type LiveTranscriptionHistoryChunk = {
 	text: string
 	/** BCP 47 language tag of the text */
 	lang: string
-	/** False for a text that may still change */
-	isFinal: boolean
 }
 
 export type LiveTranscriptionHistoryRow = {
@@ -62,9 +60,11 @@ export type LiveTranscriptionHistoryRow = {
 } | {
 	type: 'block'
 	id: string
-	/** Time of the first final text in milliseconds, null if there is none yet */
+	/** Time of the first text in milliseconds, null for a text that may still change */
 	t: number | null
 	speaker: LiveTranscriptionSpeakerSource
+	/** False for a text that may still change, which is always a block of its own */
+	isFinal: boolean
 	isRightToLeft: boolean
 	chunks: LiveTranscriptionHistoryChunk[]
 }
@@ -199,7 +199,11 @@ export function resolveSpeaker(source: LiveTranscriptionSpeakerSource, lookups: 
 
 /**
  * Group the history into the rows to show, the way the live transcription
- * itself is shown: consecutive texts of a speaker form one block.
+ * itself is shown: consecutive final texts of a speaker form one block.
+ *
+ * Texts that may still change come after all final texts, each as a block of
+ * its own. They only join the block of their speaker once they are final, so
+ * a block of final texts never changes except by growing.
  *
  * Time is deliberately not taken into account. A text received through
  * signaling has the time of its arrival and the same text read from the
@@ -219,44 +223,41 @@ export function groupLiveTranscriptionHistory(
 	// Language of the last chunk of the last row, if that row is a block
 	let lastLangId = ''
 
-	/**
-	 * Add a text to the last block if it continues it, or to a new block
-	 *
-	 * @param speaker who said the text
-	 * @param message the text
-	 * @param langId language of the text
-	 * @param t time of a final text, null for a text that may still change
-	 * @param id id of the block if a new one has to be started
-	 */
-	function addText(speaker: LiveTranscriptionSpeakerSource, message: string, langId: string, t: number | null, id: string) {
+	for (const entry of entries) {
+		if (entry.type === 'join') {
+			rows.push({ type: 'join', id: 'join-' + entry.seq, t: entry.t, speaker: entry })
+			continue
+		}
+
+		const message = entry.message ?? ''
+		const langId = entry.langId ?? ''
 		const isRightToLeft = grouping.languages[langId]?.metadata.rtl ?? false
 		const lang = langId.replace('_', '-')
-		const isFinal = t !== null
 
 		const lastRow = rows.at(-1)
 		if (lastRow?.type === 'block'
 			&& lastRow.isRightToLeft === isRightToLeft
-			&& grouping.getSpeakerKey(lastRow.speaker) === grouping.getSpeakerKey(speaker)) {
+			&& grouping.getSpeakerKey(lastRow.speaker) === grouping.getSpeakerKey(entry)) {
 			const separator = lastLangId === langId
 				? grouping.languages[langId]?.metadata.separator ?? ' '
 				: ' '
-			lastRow.chunks.push({ text: separator + message, lang, isFinal })
+			lastRow.chunks.push({ text: separator + message, lang })
 		} else {
-			rows.push({ type: 'block', id, t, speaker, isRightToLeft, chunks: [{ text: message, lang, isFinal }] })
+			rows.push({ type: 'block', id: 'final-' + entry.seq, t: entry.t, speaker: entry, isFinal: true, isRightToLeft, chunks: [{ text: message, lang }] })
 		}
 		lastLangId = langId
 	}
 
-	for (const entry of entries) {
-		if (entry.type === 'join') {
-			rows.push({ type: 'join', id: 'join-' + entry.seq, t: entry.t, speaker: entry })
-		} else {
-			addText(entry, entry.message ?? '', entry.langId ?? '', entry.t, 'final-' + entry.seq)
-		}
-	}
-
 	for (const partial of Object.values(partials)) {
-		addText(partial, partial.message, partial.langId, null, 'partial-' + partial.speakerSessionId)
+		rows.push({
+			type: 'block',
+			id: 'partial-' + partial.speakerSessionId,
+			t: null,
+			speaker: partial,
+			isFinal: false,
+			isRightToLeft: grouping.languages[partial.langId]?.metadata.rtl ?? false,
+			chunks: [{ text: partial.message, lang: partial.langId.replace('_', '-') }],
+		})
 	}
 
 	return rows

@@ -387,7 +387,7 @@ describe('liveTranscriptionHistory', () => {
 			return groupLiveTranscriptionHistory(entries, partials, grouping).map((row) => {
 				return row.type === 'join'
 					? `join ${row.speaker.speakerSessionId}`
-					: `${row.speaker.speakerSessionId}: ${row.chunks.map((chunk) => chunk.isFinal ? chunk.text : `(${chunk.text})`).join('')}`
+					: `${row.speaker.speakerSessionId}${row.isFinal ? '' : ' (may change)'}: ${row.chunks.map((chunk) => chunk.text).join('')}`
 			})
 		}
 
@@ -444,22 +444,28 @@ describe('liveTranscriptionHistory', () => {
 				['alice-session: Hello', 'alice-session: مرحبا'],
 			],
 			[
-				'a text that may still change continues the block of its speaker',
+				'a text that may still change does not join the block of its speaker',
 				[finalEntry(1, { message: 'And' })],
 				partialsOf('alice-session', 'so, my'),
-				['alice-session: And( so, my)'],
+				['alice-session: And', 'alice-session (may change): so, my'],
 			],
 			[
-				'a text that may still change starts a block after another speaker',
+				'a text that may still change comes after the final texts of all speakers',
 				[finalEntry(1, { message: 'And' }), finalEntry(2, { ...bob, message: 'Hi' })],
 				partialsOf('alice-session', 'so, my'),
-				['alice-session: And', 'bob-session: Hi', 'alice-session: (so, my)'],
+				['alice-session: And', 'bob-session: Hi', 'alice-session (may change): so, my'],
+			],
+			[
+				'texts that may still change of several speakers are a block each',
+				[finalEntry(1, { message: 'And' })],
+				{ ...partialsOf('bob-session', 'Hi'), ...partialsOf('alice-session', 'so, my'), ...partialsOf('alice-session-2', 'fellow') },
+				['alice-session: And', 'bob-session (may change): Hi', 'alice-session (may change): so, my', 'alice-session-2 (may change): fellow'],
 			],
 			[
 				'a text that may still change is shown without any final text',
 				[],
 				partialsOf('bob-session', 'Hi'),
-				['bob-session: (Hi)'],
+				['bob-session (may change): Hi'],
 			],
 		]
 
@@ -479,10 +485,11 @@ describe('liveTranscriptionHistory', () => {
 				id: 'final-4',
 				t: 1004,
 				speaker: finalEntry(4, { message: 'And', actorType: 'users', actorId: 'alice' }),
+				isFinal: true,
 				isRightToLeft: false,
 				chunks: [
-					{ text: 'And', lang: 'en', isFinal: true },
-					{ text: ' so', lang: 'en-US', isFinal: true },
+					{ text: 'And', lang: 'en' },
+					{ text: ' so', lang: 'en-US' },
 				],
 			}])
 		})
@@ -492,7 +499,7 @@ describe('liveTranscriptionHistory', () => {
 
 			expect(rows).toEqual([
 				{ type: 'join', id: 'join-7', t: 1007, speaker: joinEntry(7, 'bob-session') },
-				{ type: 'block', id: 'partial-bob-session', t: null, speaker: { speakerSessionId: 'bob-session', message: 'Hi', langId: 'en' }, isRightToLeft: false, chunks: [{ text: 'Hi', lang: 'en', isFinal: false }] },
+				{ type: 'block', id: 'partial-bob-session', t: null, speaker: { speakerSessionId: 'bob-session', message: 'Hi', langId: 'en' }, isFinal: false, isRightToLeft: false, chunks: [{ text: 'Hi', lang: 'en' }] },
 			])
 		})
 	})

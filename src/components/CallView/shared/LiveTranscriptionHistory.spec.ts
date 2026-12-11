@@ -136,15 +136,15 @@ describe('LiveTranscriptionHistory.vue', () => {
 			expect(avatar.props()).toMatchObject({ id: 'alice', source: 'users', name: 'Alice', token: TOKEN })
 		})
 
-		it('shows a text that may still change apart from the final texts', () => {
+		it('shows a text that may still change as a row of its own after the final texts', () => {
 			liveTranscriptionHistoryStore.partials = {
 				'carol-session': { speakerSessionId: 'carol-session', message: 'We just', langId: 'en', actorType: 'users', actorId: 'carol' },
 			}
 
 			const wrapper = mountHistory(true)
 
-			expect(shownRows(wrapper).at(-1)).toBe('Deleted user 1:02:10 No problem. We just')
-			expect(wrapper.findAll('.live-transcription-history__chunk--pending').map((chunk) => chunk.text())).toEqual(['We just'])
+			expect(shownRows(wrapper).slice(-2)).toEqual(['Deleted user 1:02:10 No problem.', 'Deleted user We just'])
+			expect(wrapper.findAll('.live-transcription-history__block--pending').map((row) => row.get('.live-transcription-history__chunks').text())).toEqual(['We just'])
 		})
 
 		it('shows a text that may still change of a speaker without final text', () => {
