@@ -157,7 +157,7 @@ function toggle() {
 	<div class="live-transcription-history" :class="{ 'live-transcription-history--expanded': isExpanded }">
 		<NcButton
 			class="live-transcription-history__toggle"
-			variant="secondary"
+			variant="tertiary"
 			:aria-label="toggleLabel"
 			:title="toggleLabel"
 			:aria-expanded="isExpanded"
@@ -257,9 +257,25 @@ function toggle() {
 
 	&__toggle {
 		position: absolute !important;
-		bottom: 0;
+		// At the top of the live transcription, which is up to 4 lines high
+		bottom: calc(var(--default-font-size) * 8 - var(--default-clickable-area));
 		inset-inline-start: calc(100% + 2 * var(--default-grid-baseline));
 		pointer-events: auto;
+
+		// Same colors as the live transcription
+		border-color: transparent !important;
+		background-color: rgba(34, 34, 34, 0.8) !important;
+		color: white !important;
+
+		&:hover,
+		&:focus-visible {
+			background-color: rgb(34, 34, 34) !important;
+		}
+	}
+
+	&--expanded &__toggle {
+		top: 0;
+		bottom: auto;
 	}
 
 	&__panel {
@@ -383,6 +399,7 @@ function toggle() {
 	}
 
 	.live-transcription-history--expanded .live-transcription-history__toggle {
+		top: auto;
 		bottom: calc(100% + 2 * var(--default-grid-baseline));
 	}
 }
