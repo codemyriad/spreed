@@ -400,8 +400,6 @@ export default {
 </script>
 
 <style lang="scss" scoped>
-@use '../../../assets/variables.scss' as *;
-
 .transcript {
 	/**
 	 * A unitless value in line-height would be a multiplier on the font size,
@@ -410,7 +408,6 @@ export default {
 	 * font size.
 	 */
 	--line-height: calc(var(--default-font-size) * 2);
-	@include live-transcription-position;
 	line-height: var(--line-height);
 	max-height: calc(var(--line-height) * 4);
 	overflow: hidden;

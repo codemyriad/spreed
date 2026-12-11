@@ -34,7 +34,7 @@ describe('LiveTranscriptionHistory.vue', () => {
 	 */
 	function mountHistory(expanded: boolean) {
 		return mount(LiveTranscriptionHistory, {
-			props: { token: TOKEN, expanded, liveTranscriptionHeight: 120 },
+			props: { token: TOKEN, expanded },
 			global: {
 				stubs: { AvatarWrapper: true },
 			},
@@ -92,16 +92,6 @@ describe('LiveTranscriptionHistory.vue', () => {
 			expect(button.attributes('aria-label')).toBe('Show earlier captions')
 			expect(button.attributes('aria-expanded')).toBe('false')
 			expect(wrapper.find('.live-transcription-history__panel').exists()).toBe(false)
-		})
-
-		it('knows the height of the live transcription to place the button at its top', async () => {
-			const wrapper = mountHistory(false)
-
-			expect(wrapper.element.style.getPropertyValue('--live-transcription-height')).toBe('120px')
-
-			await wrapper.setProps({ liveTranscriptionHeight: 30 })
-
-			expect(wrapper.element.style.getPropertyValue('--live-transcription-height')).toBe('30px')
 		})
 
 		it('asks to be expanded when the button is clicked', async () => {

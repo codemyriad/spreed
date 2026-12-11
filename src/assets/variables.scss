@@ -31,19 +31,3 @@ $transition-slow: all $transition-duration-slow ease-in-out;
 
 // To be in sync with nextcloud-vue
 $breakpoint-mobile-small: 512px;
-
-// Position of the live transcription in the call view, shared with what is
-// shown in its place
-@mixin live-transcription-position {
-	position: absolute;
-	bottom: 20px;
-	inset-inline: 20%;
-
-	@media (max-width: 768px) {
-		inset-inline: 10%;
-	}
-
-	@media (max-width: 512px) {
-		inset-inline: 5%;
-	}
-}

@@ -141,18 +141,21 @@
 					:supportedReactions
 					:callParticipantModels />
 
-				<LiveTranscriptionRenderer
+				<div
 					v-if="isLiveTranscriptionEnabled"
-					ref="liveTranscriptionRenderer"
-					:class="{ 'call-view__live-transcription--replaced': isLiveTranscriptionHistoryExpanded }"
-					:token
-					:callParticipantModels />
+					class="live-transcription"
+					:class="{ 'live-transcription--with-history': hasLiveTranscriptionHistory }">
+					<LiveTranscriptionRenderer
+						ref="liveTranscriptionRenderer"
+						:class="{ 'live-transcription__renderer--replaced': isLiveTranscriptionHistoryExpanded }"
+						:token
+						:callParticipantModels />
 
-				<LiveTranscriptionHistory
-					v-if="isLiveTranscriptionEnabled && hasLiveTranscriptionHistory"
-					v-model:expanded="isLiveTranscriptionHistoryExpanded"
-					:token
-					:liveTranscriptionHeight />
+					<LiveTranscriptionHistory
+						v-if="hasLiveTranscriptionHistory"
+						v-model:expanded="isLiveTranscriptionHistoryExpanded"
+						:token />
+				</div>
 
 				<!-- Local video if sidebar -->
 				<LocalVideo
@@ -179,9 +182,8 @@ import { showMessage } from '@nextcloud/dialogs'
 import { subscribe, unsubscribe } from '@nextcloud/event-bus'
 import { loadState } from '@nextcloud/initial-state'
 import { t } from '@nextcloud/l10n'
-import { useElementSize } from '@vueuse/core'
 import debounce from 'debounce'
-import { computed, provide, ref, useTemplateRef } from 'vue'
+import { computed, provide, ref } from 'vue'
 import BottomBar from './BottomBar.vue'
 import SpeakersGrid from './Grid/SpeakersGrid.vue'
 import VideosGrid from './Grid/VideosGrid.vue'
@@ -288,12 +290,7 @@ export default {
 			enabled: isMultiSpeaker,
 		})
 
-		// The live transcription grows with its texts, and what is shown next
-		// to it has to follow
-		const { height: liveTranscriptionHeight } = useElementSize(useTemplateRef('liveTranscriptionRenderer'), undefined, { box: 'border-box' })
-
 		return {
-			liveTranscriptionHeight,
 			localMediaModel,
 			localCallParticipantModel,
 			callParticipantCollection,
@@ -1069,10 +1066,41 @@ export default {
 <style lang="scss" scoped>
 @use '../../assets/variables.scss' as *;
 
-// The live transcription measures its lines, so it has to keep its layout
-// while the history is shown in its place
-.call-view__live-transcription--replaced {
-	visibility: hidden;
+// Holds the live transcription and, if there is one, its history. It is as
+// high as what it shows, so the button of the history can follow its top.
+.live-transcription {
+	position: absolute;
+	bottom: 20px;
+	inset-inline: 20%;
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+
+	// Room for the button of the history while nothing was said yet
+	&--with-history {
+		min-height: var(--default-clickable-area);
+	}
+
+	// The live transcription measures its lines, so it has to keep its layout
+	// while the history is shown in its place
+	&__renderer--replaced {
+		position: absolute;
+		bottom: 0;
+		inset-inline: 0;
+		visibility: hidden;
+	}
+}
+
+@media (max-width: 768px) {
+	.live-transcription {
+		inset-inline: 10%;
+	}
+}
+
+@media (max-width: $breakpoint-mobile-small) {
+	.live-transcription {
+		inset-inline: 5%;
+	}
 }
 
 #call-container {

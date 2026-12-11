@@ -224,7 +224,7 @@ describe('CallView.vue', () => {
 			wrapper = mountCallView()
 			useCallViewStore().isLiveTranscriptionEnabled = true
 			await flushPromises()
-			const replacedClass = 'call-view__live-transcription--replaced'
+			const replacedClass = 'live-transcription__renderer--replaced'
 
 			expect(wrapper.findComponent(LiveTranscriptionRenderer).classes()).not.toContain(replacedClass)
 
@@ -245,7 +245,7 @@ describe('CallView.vue', () => {
 			useCallViewStore().isLiveTranscriptionEnabled = true
 			await flushPromises()
 
-			expect(wrapper.findComponent(LiveTranscriptionRenderer).classes()).not.toContain('call-view__live-transcription--replaced')
+			expect(wrapper.findComponent(LiveTranscriptionRenderer).classes()).not.toContain('live-transcription__renderer--replaced')
 		})
 	})
 })

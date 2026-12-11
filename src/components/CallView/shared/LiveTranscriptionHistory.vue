@@ -26,16 +26,12 @@ const isExpanded = defineModel<boolean>('expanded', { default: false })
 const props = defineProps<{
 	/** The conversation token */
 	token: string
-	/** Current height of the live transcription in pixels */
-	liveTranscriptionHeight: number
 }>()
 
 const vuexStore = useStore()
 const liveTranscriptionStore = useLiveTranscriptionStore()
 const liveTranscriptionHistoryStore = useLiveTranscriptionHistoryStore()
 const { getSpeaker, getSpeakerKey } = useLiveTranscriptionSpeakers(() => props.token)
-
-const style = computed(() => ({ '--live-transcription-height': props.liveTranscriptionHeight + 'px' }))
 
 const toggleLabel = computed(() => isExpanded.value
 	? t('spreed', 'Back to the caption box')
@@ -158,10 +154,7 @@ function toggle() {
 </script>
 
 <template>
-	<div
-		class="live-transcription-history"
-		:class="{ 'live-transcription-history--expanded': isExpanded }"
-		:style>
+	<div class="live-transcription-history">
 		<NcButton
 			class="live-transcription-history__toggle"
 			variant="tertiary"
@@ -253,21 +246,21 @@ function toggle() {
 <style lang="scss" scoped>
 @use '../../../assets/variables.scss' as *;
 
+// The element itself is not positioned: the button is placed relative to the
+// container that also holds the live transcription, and follows its height
 .live-transcription-history {
-	@include live-transcription-position;
-	// The wrapper only positions its children and must not block the call
-	// view below it
-	pointer-events: none;
-	z-index: 2;
-
 	color: white;
+
+	// Above the videos of the call view, like the own video in the corner
+	&__toggle,
+	&__panel {
+		z-index: 2;
+	}
 
 	&__toggle {
 		position: absolute !important;
-		// At the top of the live transcription, as long as that is high enough
-		bottom: max(0px, var(--live-transcription-height) - var(--default-clickable-area));
+		top: 0;
 		inset-inline-start: calc(100% + 2 * var(--default-grid-baseline));
-		pointer-events: auto;
 
 		// Same colors as the live transcription
 		border-color: transparent !important;
@@ -280,18 +273,12 @@ function toggle() {
 		}
 	}
 
-	&--expanded &__toggle {
-		top: 0;
-		bottom: auto;
-	}
-
 	&__panel {
 		position: relative;
 		display: flex;
 		flex-direction: column;
 		height: min(500px, 70vh);
 		overflow: hidden;
-		pointer-events: auto;
 
 		border-radius: var(--border-radius-element, calc(var(--default-clickable-area) / 2));
 		background-color: rgba(34, 34, 34, 0.8);
@@ -397,16 +384,12 @@ function toggle() {
 }
 
 // Next to the live transcription there is no room for the button anymore, so
-// it moves above the live transcription or above the history
+// it moves above it
 @media (max-width: $breakpoint-mobile-small) {
 	.live-transcription-history__toggle {
-		bottom: calc(var(--live-transcription-height) + 2 * var(--default-grid-baseline));
-		inset-inline: auto 0;
-	}
-
-	.live-transcription-history--expanded .live-transcription-history__toggle {
 		top: auto;
 		bottom: calc(100% + 2 * var(--default-grid-baseline));
+		inset-inline: auto 0;
 	}
 }
 </style>
