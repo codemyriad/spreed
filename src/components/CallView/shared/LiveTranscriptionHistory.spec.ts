@@ -152,6 +152,12 @@ describe('LiveTranscriptionHistory.vue', () => {
 			expect(shownRows(wrapper)).toEqual(['Guest 00:45 Hello'])
 		})
 
+		it('shows the rows as a list', () => {
+			const wrapper = mountHistory(true)
+
+			expect(wrapper.findAll('ul.live-transcription-history__rows > li')).toHaveLength(5)
+		})
+
 		it('passes the speaker to the avatar', () => {
 			const wrapper = mountHistory(true)
 
@@ -272,8 +278,10 @@ describe('LiveTranscriptionHistory.vue', () => {
 				await list.trigger('scroll')
 				await addText(7)
 
+				const focus = vi.spyOn(list.element as HTMLElement, 'focus')
 				await wrapper.get('.live-transcription-history__jump').trigger('click')
 
+				expect(focus).toHaveBeenCalled()
 				expect(list.element.scrollTop).toBe(1000)
 				expect(wrapper.find('.live-transcription-history__jump').exists()).toBe(false)
 

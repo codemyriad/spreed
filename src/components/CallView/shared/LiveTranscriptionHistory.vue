@@ -143,6 +143,15 @@ function scrollToEnd() {
 }
 
 /**
+ * Go back to the end of the list. The button that asked for it disappears,
+ * so the list takes the focus to not leave keyboard users nowhere.
+ */
+function jumpToEnd() {
+	scrollToEnd()
+	list.value?.focus()
+}
+
+/**
  * Stop following when the list was scrolled away from its end, and follow
  * again when it was scrolled back
  */
@@ -200,42 +209,44 @@ function toggle() {
 					{{ emptyText }}
 				</p>
 
-				<template v-for="row in rows" :key="row.id">
-					<p v-if="row.type === 'join'" class="live-transcription-history__join">
-						<span>{{ row.text }}</span>
-						<span v-if="row.time">· {{ row.time }}</span>
-					</p>
+				<ul v-if="rows.length" class="live-transcription-history__rows">
+					<template v-for="row in rows" :key="row.id">
+						<li v-if="row.type === 'join'" class="live-transcription-history__join">
+							<span>{{ row.text }}</span>
+							<span v-if="row.time">· {{ row.time }}</span>
+						</li>
 
-					<div
-						v-else
-						class="live-transcription-history__block"
-						:class="{ 'live-transcription-history__block--pending': !row.isFinal }"
-						:dir="row.direction">
-						<AvatarWrapper
-							:id="row.actorId"
-							class="live-transcription-history__avatar"
-							:token
-							:name="row.displayName"
-							:source="row.actorType"
-							:size="AVATAR.SIZE.SMALL"
-							disableMenu />
-						<div class="live-transcription-history__text">
-							<p class="live-transcription-history__author">
-								<span>{{ row.name }}</span>
-								<span v-if="row.isOwn" class="live-transcription-history__own">{{ t('spreed', 'you') }}</span>
-								<span v-if="row.time" class="live-transcription-history__time">{{ row.time }}</span>
-							</p>
-							<p class="live-transcription-history__chunks">
-								<span
-									v-for="(chunk, index) in row.chunks"
-									:key="index"
-									:lang="chunk.lang">
-									{{ chunk.text }}
-								</span>
-							</p>
-						</div>
-					</div>
-				</template>
+						<li
+							v-else
+							class="live-transcription-history__block"
+							:class="{ 'live-transcription-history__block--pending': !row.isFinal }"
+							:dir="row.direction">
+							<AvatarWrapper
+								:id="row.actorId"
+								class="live-transcription-history__avatar"
+								:token
+								:name="row.displayName"
+								:source="row.actorType"
+								:size="AVATAR.SIZE.SMALL"
+								disableMenu />
+							<div class="live-transcription-history__text">
+								<p class="live-transcription-history__author">
+									<span>{{ row.name }}</span>
+									<span v-if="row.isOwn" class="live-transcription-history__own">{{ t('spreed', 'you') }}</span>
+									<span v-if="row.time" class="live-transcription-history__time">{{ row.time }}</span>
+								</p>
+								<p class="live-transcription-history__chunks">
+									<span
+										v-for="(chunk, index) in row.chunks"
+										:key="index"
+										:lang="chunk.lang">
+										{{ chunk.text }}
+									</span>
+								</p>
+							</div>
+						</li>
+					</template>
+				</ul>
 			</div>
 
 			<NcButton
@@ -243,7 +254,7 @@ function toggle() {
 				class="live-transcription-history__jump"
 				variant="primary"
 				size="small"
-				@click="scrollToEnd">
+				@click="jumpToEnd">
 				<template #icon>
 					<IconArrowDown :size="16" />
 				</template>
@@ -323,6 +334,12 @@ function toggle() {
 		flex: 1;
 		overflow-y: auto;
 		padding: calc(2 * var(--default-grid-baseline));
+	}
+
+	&__rows {
+		margin: 0;
+		padding: 0;
+		list-style: none;
 	}
 
 	&__empty {
