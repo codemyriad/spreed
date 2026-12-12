@@ -278,9 +278,21 @@ describe('liveTranscriptionHistory', () => {
 			'carol-session': { actorType: 'users', actorId: 'carol', displayName: 'Carol Current' },
 			'dave-session': { actorType: 'guests', actorId: 'dave', displayName: '' },
 		}
+		const callParticipantsBySession: Record<string, { actorType: string | null, actorId: string | null, displayName: string }> = {
+			'bob-session': { actorType: 'users', actorId: 'bob', displayName: 'Bob In Call' },
+			'erin-session': { actorType: 'users', actorId: 'erin', displayName: 'Erin In Call' },
+			'frank-session': { actorType: 'guests', actorId: 'frank', displayName: '' },
+			'grace-session': { actorType: null, actorId: null, displayName: 'Grace In Call' },
+		}
+		const callParticipantsByActor: Record<string, { actorType: string | null, actorId: string | null, displayName: string }> = {
+			'users/alice': { actorType: 'users', actorId: 'alice', displayName: 'Alice In Call' },
+			'users/erin': { actorType: 'users', actorId: 'erin', displayName: 'Erin In Call' },
+		}
 		const lookups: LiveTranscriptionSpeakerLookups = {
 			findParticipantByActor: (actorType, actorId) => participantsByActor[actorType + '/' + actorId] ?? null,
 			findParticipantBySession: (signalingSessionId) => participantsBySession[signalingSessionId] ?? null,
+			findCallParticipantBySession: (signalingSessionId) => callParticipantsBySession[signalingSessionId] ?? null,
+			findCallParticipantByActor: (actorType, actorId) => callParticipantsByActor[actorType + '/' + actorId] ?? null,
 			ownActorType: 'users',
 			ownActorId: 'bob',
 			ownSignalingSessionId: 'own-session',
@@ -333,6 +345,37 @@ describe('liveTranscriptionHistory', () => {
 				'marks a text of a session of the current user as own',
 				{ speakerSessionId: 'bob-session' },
 				{ actorType: 'users', actorId: 'bob', displayName: 'Bob Current', isOwn: true },
+			],
+			// Known to the call only
+			[
+				'uses the name the call has for a given actor Talk does not know',
+				{ speakerSessionId: 'erin-session', actorType: 'users', actorId: 'erin', actorDisplayName: 'Erin Before' },
+				{ actorType: 'users', actorId: 'erin', displayName: 'Erin In Call', isOwn: false },
+			],
+			[
+				'uses the name the call has for a given actor of an earlier session',
+				{ speakerSessionId: 'old-session', actorType: 'users', actorId: 'erin' },
+				{ actorType: 'users', actorId: 'erin', displayName: 'Erin In Call', isOwn: false },
+			],
+			[
+				'does not use the name the call has for the session of another actor',
+				{ speakerSessionId: 'erin-session', actorType: 'guests', actorId: 'abc' },
+				{ actorType: 'guests', actorId: 'abc', displayName: '', isOwn: false },
+			],
+			[
+				'identifies the speaker by the session the call knows without an actor',
+				{ speakerSessionId: 'erin-session' },
+				{ actorType: 'users', actorId: 'erin', displayName: 'Erin In Call', isOwn: false },
+			],
+			[
+				'uses the given name for a participant of the call without a name',
+				{ speakerSessionId: 'frank-session', actorDisplayName: 'Frank' },
+				{ actorType: 'guests', actorId: 'frank', displayName: 'Frank', isOwn: false },
+			],
+			[
+				'uses the name the call has for a session without a known actor',
+				{ speakerSessionId: 'grace-session', actorDisplayName: 'Grace Before' },
+				{ actorType: null, actorId: null, displayName: 'Grace In Call', isOwn: false },
 			],
 			// Neither actor nor session known
 			[

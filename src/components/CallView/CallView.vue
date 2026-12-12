@@ -154,7 +154,9 @@
 					<LiveTranscriptionHistory
 						v-if="hasLiveTranscriptionHistory"
 						v-model:expanded="isLiveTranscriptionHistoryExpanded"
-						:token />
+						:token
+						:callParticipantModels
+						:ownSignalingSessionId="localCallParticipantModel.attributes.peerId" />
 				</div>
 
 				<!-- Local video if sidebar -->

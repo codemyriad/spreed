@@ -4,6 +4,8 @@
 -->
 
 <script setup lang="ts">
+import type { LiveTranscriptionCallParticipantModel } from '../../../composables/useLiveTranscriptionSpeakers.ts'
+
 import { n, t } from '@nextcloud/l10n'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useStore } from 'vuex'
@@ -26,12 +28,19 @@ const isExpanded = defineModel<boolean>('expanded', { default: false })
 const props = defineProps<{
 	/** The conversation token */
 	token: string
+	/** The other participants currently in the call */
+	callParticipantModels: LiveTranscriptionCallParticipantModel[]
+	/** Signaling session of the current user in the call */
+	ownSignalingSessionId: string | null
 }>()
 
 const vuexStore = useStore()
 const liveTranscriptionStore = useLiveTranscriptionStore()
 const liveTranscriptionHistoryStore = useLiveTranscriptionHistoryStore()
-const { getSpeaker, getSpeakerKey } = useLiveTranscriptionSpeakers(() => props.token)
+const { getSpeaker, getSpeakerKey } = useLiveTranscriptionSpeakers(() => props.token, () => props.callParticipantModels, () => props.ownSignalingSessionId)
+
+/** Actor types that are named "Guest" without a name, like everywhere else */
+const GUEST_ACTOR_TYPES: string[] = [ATTENDEE.ACTOR_TYPE.GUESTS, ATTENDEE.ACTOR_TYPE.EMAILS]
 
 const toggleLabel = computed(() => isExpanded.value
 	? t('spreed', 'Back to the caption box')
@@ -49,7 +58,7 @@ const rows = computed(() => {
 		const actorType = speaker.actorType ?? ''
 		const actorId = speaker.actorId ?? ''
 		const name = [
-			getDisplayNameWithFallback(speaker.displayName, actorType),
+			speaker.displayName || (GUEST_ACTOR_TYPES.includes(actorType) ? getDisplayNameWithFallback('', actorType) : t('spreed', 'Unknown user')),
 			actorType === ATTENDEE.ACTOR_TYPE.FEDERATED_USERS ? '(' + actorId.split('@').pop() + ')' : '',
 		].filter((value) => value).join(' ')
 		// Time since the call started, like the call time in the top bar

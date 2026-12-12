@@ -28,13 +28,14 @@ const ATTENDEES = [
 
 describe('LiveTranscriptionHistory.vue', () => {
 	let liveTranscriptionHistoryStore: ReturnType<typeof useLiveTranscriptionHistoryStore>
+	let callParticipantModels: { attributes: { peerId: string, actorType?: string, actorId?: string, name?: string } }[]
 
 	/**
 	 * @param expanded whether the history is shown
 	 */
 	function mountHistory(expanded: boolean) {
 		return mount(LiveTranscriptionHistory, {
-			props: { token: TOKEN, expanded },
+			props: { token: TOKEN, expanded, callParticipantModels, ownSignalingSessionId: 'bob-session' },
 			global: {
 				stubs: { AvatarWrapper: true },
 			},
@@ -53,6 +54,7 @@ describe('LiveTranscriptionHistory.vue', () => {
 
 	beforeEach(() => {
 		setActivePinia(createPinia())
+		callParticipantModels = []
 
 		vi.mocked(useStore).mockReturnValue({
 			getters: {
@@ -125,8 +127,29 @@ describe('LiveTranscriptionHistory.vue', () => {
 				'Alice 00:45 And so, my fellow Americans.',
 				'You joined here · 02:05',
 				'Bob you 1:02:05 Sorry I am late.',
-				'Deleted user 1:02:10 No problem.',
+				'Unknown user 1:02:10 No problem.',
 			])
+		})
+
+		it('names a speaker Talk does not know as the call does, also after they left', async () => {
+			callParticipantModels = [{ attributes: { peerId: 'carol-session', actorType: 'users', actorId: 'carol', name: 'Carol' } }]
+			const wrapper = mountHistory(true)
+
+			expect(shownRows(wrapper).at(-1)).toBe('Carol 1:02:10 No problem.')
+
+			await wrapper.setProps({ callParticipantModels: [] })
+
+			expect(shownRows(wrapper).at(-1)).toBe('Carol 1:02:10 No problem.')
+		})
+
+		it('names a guest without a name like everywhere else', () => {
+			liveTranscriptionHistoryStore.entries = [
+				{ seq: 1, type: 'final', speakerSessionId: 'guest-session', t: (CALL_START + 45) * 1000, message: 'Hello', langId: 'en', actorType: 'guests', actorId: 'abc' },
+			]
+
+			const wrapper = mountHistory(true)
+
+			expect(shownRows(wrapper)).toEqual(['Guest 00:45 Hello'])
 		})
 
 		it('passes the speaker to the avatar', () => {
@@ -143,7 +166,7 @@ describe('LiveTranscriptionHistory.vue', () => {
 
 			const wrapper = mountHistory(true)
 
-			expect(shownRows(wrapper).slice(-2)).toEqual(['Deleted user 1:02:10 No problem.', 'Deleted user We just'])
+			expect(shownRows(wrapper).slice(-2)).toEqual(['Unknown user 1:02:10 No problem.', 'Unknown user We just'])
 			expect(wrapper.findAll('.live-transcription-history__block--pending').map((row) => row.get('.live-transcription-history__chunks').text())).toEqual(['We just'])
 		})
 
@@ -179,7 +202,7 @@ describe('LiveTranscriptionHistory.vue', () => {
 
 			const wrapper = mountHistory(true)
 
-			expect(shownRows(wrapper)).toEqual(['Deleted user joined', 'Deleted user And'])
+			expect(shownRows(wrapper)).toEqual(['Unknown user joined', 'Unknown user And'])
 		})
 
 		describe('scrolling', () => {
