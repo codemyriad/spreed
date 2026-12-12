@@ -91,7 +91,7 @@ describe('LiveTranscriptionHistory.vue', () => {
 			const wrapper = mountHistory(false)
 
 			const button = wrapper.get('button')
-			expect(button.attributes('aria-label')).toBe('Show earlier captions')
+			expect(button.attributes('aria-label')).toBe('Show transcription history')
 			expect(button.attributes('aria-expanded')).toBe('false')
 			expect(wrapper.find('.live-transcription-history__panel').exists()).toBe(false)
 		})
@@ -110,7 +110,7 @@ describe('LiveTranscriptionHistory.vue', () => {
 			const wrapper = mountHistory(true)
 
 			const button = wrapper.get('button.live-transcription-history__toggle')
-			expect(button.attributes('aria-label')).toBe('Back to the caption box')
+			expect(button.attributes('aria-label')).toBe('Hide transcription history')
 			expect(button.attributes('aria-expanded')).toBe('true')
 
 			await button.trigger('click')
@@ -121,7 +121,7 @@ describe('LiveTranscriptionHistory.vue', () => {
 		it('shows the history with speakers, joins and the time since the call started', () => {
 			const wrapper = mountHistory(true)
 
-			expect(wrapper.get('.live-transcription-history__header').text()).toContain('Captions from this call')
+			expect(wrapper.get('.live-transcription-history__header').text()).toContain('Transcription of this call')
 			expect(shownRows(wrapper)).toEqual([
 				'Alice joined · 00:42',
 				'Alice 00:45 And so, my fellow Americans.',
@@ -263,13 +263,13 @@ describe('LiveTranscriptionHistory.vue', () => {
 				list.element.scrollTop = 100
 				await list.trigger('scroll')
 
-				expect(wrapper.get('.live-transcription-history__jump').text()).toBe('Jump to live')
+				expect(wrapper.get('.live-transcription-history__jump').text()).toBe('Follow latest')
 
 				await addText(7)
 				await addText(8)
 
 				expect(list.element.scrollTop).toBe(100)
-				expect(wrapper.get('.live-transcription-history__jump').text()).toBe('Jump to live · 2 new')
+				expect(wrapper.get('.live-transcription-history__jump').text()).toBe('Follow latest (2 new)')
 			})
 
 			it('goes back to the end when asked to', async () => {
@@ -315,21 +315,21 @@ describe('LiveTranscriptionHistory.vue', () => {
 			})
 		})
 
-		it('tells that there are no captions yet', () => {
+		it('tells that there is no transcription yet', () => {
 			liveTranscriptionHistoryStore.entries = []
 
 			const wrapper = mountHistory(true)
 
-			expect(wrapper.get('.live-transcription-history__empty').text()).toBe('No captions yet')
+			expect(wrapper.get('.live-transcription-history__empty').text()).toBe('No transcription yet')
 		})
 
-		it('tells that the captions are being loaded', () => {
+		it('tells that the transcription is being loaded', () => {
 			liveTranscriptionHistoryStore.entries = []
 			liveTranscriptionHistoryStore.isReading = true
 
 			const wrapper = mountHistory(true)
 
-			expect(wrapper.get('.live-transcription-history__empty').text()).toBe('Loading captions …')
+			expect(wrapper.get('.live-transcription-history__empty').text()).toBe('Loading transcription …')
 		})
 	})
 })

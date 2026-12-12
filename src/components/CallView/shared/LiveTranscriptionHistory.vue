@@ -43,8 +43,8 @@ const { getSpeaker, getSpeakerKey } = useLiveTranscriptionSpeakers(() => props.t
 const GUEST_ACTOR_TYPES: string[] = [ATTENDEE.ACTOR_TYPE.GUESTS, ATTENDEE.ACTOR_TYPE.EMAILS]
 
 const toggleLabel = computed(() => isExpanded.value
-	? t('spreed', 'Back to the caption box')
-	: t('spreed', 'Show earlier captions'))
+	? t('spreed', 'Hide transcription history')
+	: t('spreed', 'Show transcription history'))
 
 /** Start of the call in milliseconds, 0 if not known */
 const callStartTime = computed(() => (vuexStore.getters.conversation(props.token)?.callStartTime ?? 0) * 1000)
@@ -94,8 +94,8 @@ const rows = computed(() => {
 })
 
 const emptyText = computed(() => liveTranscriptionHistoryStore.isReading
-	? t('spreed', 'Loading captions …')
-	: t('spreed', 'No captions yet'))
+	? t('spreed', 'Loading transcription …')
+	: t('spreed', 'No transcription yet'))
 
 /** Distance to the end of the list in pixels up to which it counts as scrolled to the end */
 const SCROLL_TOLERANCE = 8
@@ -107,8 +107,8 @@ const isFollowing = ref(true)
 const newEntriesCount = ref(0)
 
 const jumpLabel = computed(() => newEntriesCount.value
-	? n('spreed', 'Jump to live · %n new', 'Jump to live · %n new', newEntriesCount.value)
-	: t('spreed', 'Jump to live'))
+	? n('spreed', 'Follow latest (%n new)', 'Follow latest (%n new)', newEntriesCount.value)
+	: t('spreed', 'Follow latest'))
 
 watch(list, () => {
 	// The history is always opened at its end
@@ -190,14 +190,11 @@ function toggle() {
 		<section
 			v-if="isExpanded"
 			class="live-transcription-history__panel"
-			:aria-label="t('spreed', 'Captions from this call')">
+			:aria-label="t('spreed', 'Transcription of this call')">
 			<header class="live-transcription-history__header">
 				<h3 class="live-transcription-history__title">
-					{{ t('spreed', 'Captions from this call') }}
+					{{ t('spreed', 'Transcription of this call') }}
 				</h3>
-				<p class="live-transcription-history__note">
-					{{ t('spreed', 'AI-generated · not saved after the call') }}
-				</p>
 			</header>
 
 			<div
@@ -307,11 +304,6 @@ function toggle() {
 	}
 
 	&__header {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		justify-content: space-between;
-		column-gap: calc(4 * var(--default-grid-baseline));
 		padding: calc(2 * var(--default-grid-baseline)) calc(4 * var(--default-grid-baseline));
 		border-bottom: 1px solid rgba(255, 255, 255, 0.2);
 	}
@@ -323,7 +315,6 @@ function toggle() {
 		font-weight: bold;
 	}
 
-	&__note,
 	&__time,
 	&__join {
 		color: var(--color-text-maxcontrast);
